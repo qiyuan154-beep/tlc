@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nyc-tlc-intelligence"
+version = "1.0.0"
+description = "NYC TLC 城市网约车运营分析与智能决策支持"
+requires-python = ">=3.12"
+dependencies = [
+  "duckdb==1.4.1",
+  "httpx==0.28.1",
+  "psycopg[binary]==3.2.12",
+  "pyarrow==22.0.0",
+  "pypdf==7.4.2",
+  "pyproj==3.7.2",
+  "pyshp==3.0.2.post1",
+  "python-dotenv==1.2.1",
+  "typer==0.20.0",
+  "rich==14.2.0"
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.4.2"]
+
+[project.scripts]
+tlc = "tlc_pipeline.cli:app"
+
+[tool.setuptools]
+package-dir = {"" = "python/src"}
+
+[tool.setuptools.packages.find]
+where = ["python/src"]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+addopts = "-q"
+

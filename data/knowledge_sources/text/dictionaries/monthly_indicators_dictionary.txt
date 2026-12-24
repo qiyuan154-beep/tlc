@@ -1,0 +1,22 @@
+Metric Description 
+License Class The Broad License Class used to describe the industry 
+Trips Per Day Average number of trips recorded each day 
+Farebox Per Day Total amount, across all vehicles, collected from all fares, 
+surcharges, taxes, and tolls. Note: this amount does not include 
+amounts from credit card tips 
+Unique Drivers The total unique number of hack drivers who recorded a trip 
+each month 
+Unique Vehicles The total unique number of medallion taxis/SHLS/FHVs and 
+standby vehicles* who recorded at least one trip in the month 
+Vehicles Per Day The average unique number of medallion taxis/SHLS/FHVs and 
+standby vehicles* who recorded at least one trip in a day 
+Avg Days Vehicles on Road The average number of days each vehicle spent on the road per 
+month 
+Avg Hours Per Day Per Vehicle The average number of hours in which a vehicle recorded a trip 
+Avg Days Drivers on Road The average number of days each driver recorded a trip 
+Avg Hours Per Day Per Driver The average number of hours each 
+Avg Minutes Per Trip Average trip time from meter‐on to meter‐off 
+Percent of Trips Paid with Credit Card Number of trips where passenger paid by credit card out of the 
+total number of trips 
+Trips Per Day Shared Average number of shared trips recorded each day 
+ 

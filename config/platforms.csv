@@ -1,0 +1,6 @@
+platform_code,platform_name,hvfhs_license_num,is_current
+UBER,Uber,HV0003,true
+LYFT,Lyft,HV0005,true
+JUNO,Juno,HV0002,false
+VIA,Via,HV0004,false
+

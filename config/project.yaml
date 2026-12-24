@@ -1,0 +1,20 @@
+project:
+  name: NYC Mobility Intelligence
+  timezone: America/New_York
+  currency: USD
+source:
+  type: hvfhv
+  official_url_template: https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_{year}-{month:02d}.parquet
+  zone_lookup_url: https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv
+  zone_shape_url: https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip
+sampling:
+  target_rows: 500000
+  seed: 20251103
+  strata: [source_month, pickup_weekday, pickup_hour, pickup_zone_id, platform_code]
+simulation:
+  target_completed_trips: 50000
+  seed: 20251103
+  max_reposition_minutes: 45
+  synthetic_cancel_ratio: 0.08
+  synthetic_complaint_ratio: 0.012
+

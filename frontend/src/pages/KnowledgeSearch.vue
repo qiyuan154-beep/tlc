@@ -1,0 +1,14 @@
+<script setup>
+import {onMounted,ref} from 'vue'
+import {useRoute} from 'vue-router'
+import {api} from '../api'
+const route=useRoute(),q=ref(String(route.query.q||'')),rows=ref([]),status=ref(null),loading=ref(false),error=ref('')
+async function loadStatus(){try{status.value=(await api('/rag/status')).data}catch(e){error.value=e.message}}
+async function search(){if(!q.value.trim())return;loading.value=true;error.value='';try{rows.value=(await api('/rag/search',{q:q.value.trim()})).data}catch(e){error.value=e.message}finally{loading.value=false}}
+onMounted(async()=>{await loadStatus();if(q.value)await search()})
+</script>
+<template><div class="page-note">检索材料来自纽约市 TLC 官方 PDF，结果附来源和页码。中文提问可以尝试，但当前课程基线模型面向中文、材料主要为英文，请结合评估结果判断可靠性；政策适用日期需核对原件。</div>
+  <div class="kpis"><article><span>官方文件</span><strong>{{status?.counts?.documents||0}}</strong></article><article><span>检索段落</span><strong>{{status?.counts?.chunks||0}}</strong></article><article><span>已算向量</span><strong>{{status?.counts?.embedded||0}}</strong></article><article><span>已标标准答案的问题</span><strong>{{status?.counts?.questions||0}}</strong></article></div>
+  <article class="card"><div class="card-title"><div><h2>官方资料检索</h2><p>向量与 BM25 各取前 20 段，用 RRF 融合；每条结果可回到原 PDF。</p></div></div><div class="toolbar"><label>问题<input v-model="q" @keyup.enter="search" placeholder="例如 Which field stores driver pay?"></label><button class="active" :disabled="loading" @click="search">{{loading?'检索中…':'检索'}}</button></div><p v-if="error" class="state error">{{error}}</p><div v-for="r in rows" :key="r.chunk_id" class="strategy-record"><div class="card-title"><div><h3>{{r.title}} · 第 {{r.page_number}} 页</h3><small>向量名次 {{r.vector_rank??'—'}} · BM25 名次 {{r.bm25_rank??'—'}}</small></div><a :href="r.source_uri" target="_blank" rel="noopener noreferrer">打开官方 PDF ↗</a></div><p>{{r.body}}</p></div><div v-if="!rows.length&&!loading" class="empty-inline">输入问题后显示检索证据。</div></article>
+  <article class="card"><div class="card-title"><div><h2>固定评估集</h2><p>Recall@5、MRR@10、nDCG@5；分数只代表已标注的 18 个问题。</p></div></div><div class="table-wrap"><table><thead><tr><th>方法</th><th>问题数</th><th>Recall@5</th><th>MRR@10</th><th>nDCG@5</th></tr></thead><tbody><tr v-for="m in status?.metrics||[]" :key="m.method"><td>{{m.method}}</td><td>{{m.questions}}</td><td>{{m.recall_at_5}}</td><td>{{m.mrr_at_10}}</td><td>{{m.ndcg_at_5}}</td></tr></tbody></table><div v-if="!status?.metrics?.length" class="empty-inline">评测尚未运行，指标不会预填。</div></div><h3>需要复核的题目</h3><div class="table-wrap"><table><thead><tr><th>问题</th><th>向量首命中</th><th>BM25 首命中</th><th>混合首命中</th></tr></thead><tbody><tr v-for="x in status?.failures||[]" :key="x.query_id"><td>{{x.question}}</td><td>{{x.vec??'未命中'}}</td><td>{{x.bm25??'未命中'}}</td><td>{{x.hybrid??'未命中'}}</td></tr></tbody></table></div></article>
+</template>

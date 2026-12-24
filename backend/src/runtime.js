@@ -3,17 +3,36 @@ import { invalidateDynamicCache } from './analysis-cache.js'
 import {recordCurrentStrategies} from './live-strategy.js'
 
 let ticking=false
+let syncing=false
 
-export async function syncRuntimeTo(target){
-  if(!target)return null
-  const [state]=await query('SELECT processed_until FROM sim.dispatch_runtime_state WHERE runtime_id=1')
-  const backward=!state || new Date(target).getTime()<new Date(state.processed_until).getTime()
-  const [row]=backward
-    ? await query('SELECT sim.reset_dispatch_runtime($1::timestamptz) result',[target])
-    : await query('SELECT sim.advance_dispatch_runtime($1::timestamptz) result',[target])
-  invalidateDynamicCache()
-  try{await recordCurrentStrategies()}catch(error){console.error('strategy snapshot failed:',error.message)}
-  return row?.result
+// 单条 advance 语句有 30s statement_timeout；大跨度必须分块，否则
+// 一次性推进数月/数年必然超时，且 FOR UPDATE 行锁会拖垮整个运行时。
+const CHUNK_MS=6*3600*1000
+const MAX_CHUNKS_PER_CALL=4
+
+export async function syncRuntimeTo(target,{full=false}={}){
+  if(!target||syncing)return null
+  syncing=true
+  try{
+    const targetMs=new Date(target).getTime()
+    let [state]=await query('SELECT processed_until FROM sim.dispatch_runtime_state WHERE runtime_id=1')
+    if(!state||targetMs<new Date(state.processed_until).getTime()){
+      // reset(NULL) 只清空到窗口起点，不触发函数内部的大跨度 advance。
+      await query('SELECT sim.reset_dispatch_runtime(NULL) result')
+      ;[state]=await query('SELECT processed_until FROM sim.dispatch_runtime_state WHERE runtime_id=1')
+    }
+    let cursor=new Date(state.processed_until).getTime()
+    let result=null,chunks=0
+    while(cursor<targetMs&&(full||chunks<MAX_CHUNKS_PER_CALL)){
+      const next=Math.min(cursor+CHUNK_MS,targetMs)
+      const [row]=await query('SELECT sim.advance_dispatch_runtime($1::timestamptz) result',[new Date(next).toISOString()])
+      result=row?.result
+      cursor=next;chunks++
+    }
+    invalidateDynamicCache()
+    try{await recordCurrentStrategies()}catch(error){console.error('strategy snapshot failed:',error.message)}
+    return result
+  }finally{syncing=false}
 }
 
 export async function initializeRuntime(){

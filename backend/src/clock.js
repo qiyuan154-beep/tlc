@@ -25,7 +25,9 @@ export async function updateClock({currentTime,state,speedMultiplier}){
     [currentTime||null,state||null,speedMultiplier||null,current.simulated_at])
   invalidateDynamicCache()
   const next=await readClock()
-  await syncRuntimeTo(next.simulated_at)
+  // 定位并暂停：完整分块追平，保证暂停时数据精确对齐目标时刻。
+  // 运行：只限量推进，剩余跨度由 ticker 持续追赶，避免请求挂起。
+  await syncRuntimeTo(next.simulated_at,{full:state==='paused'})
   return readClock()
 }
 

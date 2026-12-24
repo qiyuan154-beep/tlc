@@ -1,69 +1,149 @@
 <script setup>
-import {computed,inject,onBeforeUnmount,onMounted,ref} from 'vue'
-import {api,apiPatch,apiPost} from '../api'
-import {nyLabel} from '../time'
-import BaseChart from '../components/BaseChart.vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { api, apiPost } from '../api'
+import { nyLabel } from '../time'
 
-const clock=inject('globalClock'),cases=ref([]),zones=ref([]),zoneId=ref(''),busy=ref(false),error=ref(''),message=ref('')
-const retrieved=ref({}),aiNow=ref(null),aiBusy=ref(false)
-async function analyzeAi(){
-  aiBusy.value=true;error.value=''
-  try{aiNow.value=(await apiPost('/live-strategy/ai-current')).data}
-  catch(e){error.value=e.message}
-  finally{aiBusy.value=false}
+const clock = inject('globalClock')
+const items = ref([]), meta = ref({}), error = ref(''), busy = ref(false), autoBusy = ref(false)
+const expanded = ref(null)
+const latest = computed(() => items.value[0] || null)
+const history = computed(() => items.value.slice(1))
+const autoOn = computed(() => Boolean(meta.value.auto?.enabled))
+const intervalSec = computed(() => meta.value.auto?.intervalSec || 120)
+
+async function load (silent = false) {
+  try {
+    const r = await api('/ai-stream', { limit: 16 })
+    items.value = r.data
+    meta.value = r.meta || {}
+    error.value = ''
+  } catch (e) { if (!silent) error.value = e.message }
 }
-async function findEvidence(item){
-  try{
-    const question=/wait|等待|取消/i.test(item.title)?'What are TLC passenger wait time requirements?':
-      /driver|司机|运力/i.test(item.title)?'What do TLC documents say about driver pay and utilization?':
-      'What do TLC reports say about high volume for-hire trip operations?'
-    retrieved.value={...retrieved.value,[item.case_id]:(await api('/rag/search',{q:question})).data.slice(0,3)}
-  }catch(e){error.value=e.message}
+async function analyze () {
+  busy.value = true; error.value = ''
+  try { await apiPost('/live-strategy/ai-current'); await load(true) }
+  catch (e) { error.value = e.message }
+  finally { busy.value = false }
 }
-const statusNames={proposed:'待复核',reviewed:'已复核',applied:'已执行（人工标记）',dismissed:'已关闭'}
-const current=computed(()=>cases.value.filter(x=>Number(x.simulation_run_id)===Number(clock.state.clock?.simulation_run_id)))
-const counts=computed(()=>{const tally={};for(const item of cases.value)tally[item.signal_code]=(tally[item.signal_code]||0)+1;return tally})
-const chart=computed(()=>({tooltip:{trigger:'axis'},grid:{left:145,right:20,top:16,bottom:35},xAxis:{type:'value',name:'已保存案例'},yAxis:{type:'category',data:Object.keys(counts.value).slice(0,10),axisLabel:{width:140,overflow:'truncate'}},series:[{type:'bar',data:Object.values(counts.value).slice(0,10),itemStyle:{color:'#37718a'}}]}))
-async function load(){try{cases.value=(await api('/live-strategy/cases',{zoneId:zoneId.value,limit:100})).data;error.value=''}catch(e){error.value=e.message}}
-async function act(fn){busy.value=true;message.value='';try{const result=await fn();message.value=result||'操作完成';await load()}catch(e){error.value=e.message}finally{busy.value=false}}
-const analyze=()=>act(async()=>{const r=await apiPost('/live-strategy/analyze');return `当前时刻新增 ${r.data.inserted} 条案例`})
-const ai=item=>act(async()=>{await apiPost(`/live-strategy/cases/${item.case_id}/ai`);return 'AI 解读已保存，请人工复核'})
-const review=(item,status)=>act(async()=>{await apiPatch(`/live-strategy/cases/${item.case_id}`,{status,note:status==='dismissed'?'人工关闭':'人工复核'});return '复核状态已保存'})
-const followup=item=>act(async()=>{await apiPost(`/live-strategy/cases/${item.case_id}/followup`);return '后续窗口快照已保存；请按描述性结果解读'})
+async function toggleAuto () {
+  autoBusy.value = true; error.value = ''
+  try { meta.value.auto = (await apiPost('/live-strategy/ai-auto', { enabled: !autoOn.value, intervalSec: intervalSec.value })).data }
+  catch (e) { error.value = e.message }
+  finally { autoBusy.value = false }
+}
+async function changeInterval (event) {
+  const value = Number(event.target.value)
+  try { meta.value.auto = (await apiPost('/live-strategy/ai-auto', { enabled: autoOn.value, intervalSec: value })).data }
+  catch (e) { error.value = e.message }
+}
 let timer
-onMounted(async()=>{await load();try{zones.value=(await api('/meta/filters')).data.zones||[]}catch{}timer=setInterval(load,5000)})
-onBeforeUnmount(()=>clearInterval(timer))
+onMounted(async () => { await load(); timer = setInterval(() => load(true), 5000) })
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="page-note">本页保存的是模拟运行时的策略案例，不会因调节全局时钟或重启后端而清空。案例的“观测”来自合成运营队列；预置事件会单独标明。</div>
-  <section class="strategy-header"><div><small>NYC / LIVE DECISION JOURNAL</small><h1>实时策略分析</h1><p>捕捉供需失衡、取消与等待异常，记录证据、处置步骤和人工复核。</p></div><div class="strategy-now"><span>项目模拟时刻</span><strong>{{nyLabel(clock.state.clock?.simulated_at)}}</strong><small>当前批次 #{{clock.state.clock?.simulation_run_id||'—'}}</small></div></section>
-  <div class="toolbar"><label>区域 <select v-model="zoneId" @change="load"><option value="">全市</option><option v-for="z in zones" :key="z.zone_id" :value="z.zone_id">{{z.borough}} · {{z.zone_name}}</option></select></label><button :disabled="busy" @click="analyze">分析当前时刻</button><button class="ai-now-btn" :disabled="aiBusy" @click="analyzeAi">{{aiBusy?'AI 分析中（约 30-60 秒）…':'AI 实时解读当前时刻'}}</button><RouterLink to="/live/dispatch">返回动态供需 ↗</RouterLink></div>
-  <p v-if="error" class="notice">{{error}}</p><p v-if="message" class="notice">{{message}}</p>
-  <article v-if="aiNow" class="card ai-current-card"><div class="card-title"><div><h2>AI 实时综合解读 · 待人工复核</h2><p>模型 {{aiNow.model}} · 模拟时刻 {{nyLabel(aiNow.simulated_at)}} · 基于合成运行快照与预置情景，不代表 TLC 真实事件。</p></div><button class="ai-close" @click="aiNow=null">×</button></div>
-    <p class="ai-summary">{{aiNow.analysis.summary}}</p>
-    <div class="ai-grid"><div v-if="aiNow.analysis.key_findings?.length"><strong>关键发现</strong><ul><li v-for="f in aiNow.analysis.key_findings" :key="f">{{f}}</li></ul></div>
-      <div v-if="aiNow.analysis.actions?.length"><strong>建议行动</strong><ul><li v-for="a in aiNow.analysis.actions" :key="a">{{a}}</li></ul></div></div>
-    <small v-for="c in aiNow.analysis.caveats" :key="c" class="ai-caveat">{{c}}</small>
-  </article>
-  <div class="strategy-stat-grid"><article><span>当前批次案例</span><strong>{{current.length}}</strong></article><article><span>显示的历史案例</span><strong>{{cases.length}}</strong></article><article><span>待复核</span><strong>{{cases.filter(x=>x.review_status==='proposed').length}}</strong></article><article><span>已关闭</span><strong>{{cases.filter(x=>x.review_status==='dismissed').length}}</strong></article></div>
-  <div class="strategy-columns"><article class="card"><div class="card-title"><div><h2>最近案例类型</h2><p>按当前筛选的最近 100 条统计。</p></div></div><BaseChart height="250px" :option="chart" /></article><article class="card"><div class="card-title"><div><h2>分析口径</h2></div></div><p>每五分钟模拟时间最多记录 20 条。触发数据包括当下队列、可接司机、近两小时结束与取消行程。</p><p>预置事件是提前写入的情景，不代表 TLC 真实事故。预期收益是待验证假设；人工标记执行后仍需另做效果回访。</p><p>AI 解读仅在点击时调用 DeepSeek，模型内容不会自动执行策略。</p></article></div>
-  <article class="card strategy-list"><div class="card-title"><div><h2>可追溯策略案例</h2><p>保存的快照不会随着模拟时间回拨而改写。</p></div></div>
-    <div v-if="!cases.length" class="empty-inline">还没有记录。推进模拟时间，或点击“分析当前时刻”。</div>
-    <section v-for="item in cases" :key="item.case_id" class="strategy-record">
-      <header><div><small>#{{item.case_id}} · {{nyLabel(item.observed_at)}} · {{item.zone_name}}</small><h3>{{item.title}}</h3></div><div class="record-tags"><span>{{item.signal_class==='SCENARIO_INJECTED'?'预置情景':'合成运行观测'}}</span><span>P{{item.severity}}</span><span>{{statusNames[item.review_status]}}</span></div></header>
-      <div class="record-metrics"><span>等待 <b>{{item.evidence.waiting_requests}}</b></span><span>可接司机 <b>{{item.evidence.available_drivers}}</b></span><span>近 2 小时结束 <b>{{item.evidence.finished}}</b></span><span>取消 <b>{{item.evidence.cancelled}}</b></span><span>平均撮合等待 <b>{{item.evidence.avg_wait_seconds??'—'}} 秒</b></span></div>
-      <p v-if="item.evidence.active_incidents" class="record-incident">情景：{{item.evidence.active_incidents}} · 需求倍率 {{item.evidence.demand_multiplier}} · 供给倍率 {{item.evidence.supply_multiplier}}</p>
-      <ol><li v-for="step in item.action_steps" :key="step">{{step}}</li></ol><p><b>可能效果：</b>{{item.expected_effect}}</p><p><b>资源代价：</b>{{item.tradeoff}}</p><p><b>停止条件：</b>{{item.rollback_condition}}</p>
-      <p v-if="item.source_refs?.length">资料来源：<a v-for="url in item.source_refs" :key="url" :href="url" target="_blank" rel="noopener noreferrer">TLC 官方文件 ↗</a></p>
-      <div v-if="retrieved[item.case_id]?.length" class="record-ai"><strong>相关官方段落 · 检索证据，需核对适用日期</strong><p v-for="e in retrieved[item.case_id]" :key="e.chunk_id">{{e.title}} 第 {{e.page_number}} 页：{{e.body}} <a :href="e.source_uri" target="_blank" rel="noopener noreferrer">原文 ↗</a></p></div>
-      <div v-if="item.ai_analysis" class="record-ai"><strong>DeepSeek 辅助解读 · {{item.model_name}} · 待人工复核</strong><p>{{item.ai_analysis.summary}}</p><ul><li v-for="action in item.ai_analysis.actions" :key="action">{{action}}</li></ul><small v-for="caveat in item.ai_analysis.caveats" :key="caveat">{{caveat}}</small></div>
-      <div v-if="item.followup" class="record-ai"><strong>后续运行快照 · {{nyLabel(item.followup.window_end)}}</strong><p>后续 {{Math.round(item.followup.observed_minutes)}} 分钟：结束 {{item.followup.finished}}、完成 {{item.followup.completed}}、取消 {{item.followup.cancelled}}、平均撮合等待 {{item.followup.avg_wait_seconds??'—'}} 秒。</p><small>{{item.followup.interpretation}}</small></div>
-      <footer><button @click="findEvidence(item)">检索官方依据</button><button :disabled="busy" @click="ai(item)">生成 AI 解读</button><button :disabled="busy" @click="followup(item)">记录效果回访</button><button :disabled="busy" @click="review(item,'reviewed')">标记已复核</button><button :disabled="busy" @click="review(item,'applied')">人工标记执行</button><button :disabled="busy" @click="review(item,'dismissed')">关闭建议</button></footer>
+  <div class="ai-page">
+    <section class="ai-hero">
+      <div class="ai-hero-copy">
+        <small>NYC / REALTIME AI OPERATIONS</small>
+        <h1>AI 实时运营解读</h1>
+        <p>跟随模拟时钟持续读取供需、撮合与取消快照，生成有数据依据的运营判断。</p>
+      </div>
+      <div class="ai-hero-clock">
+        <span>当前模拟时刻</span>
+        <strong>{{ nyLabel(clock.state.clock?.simulated_at) }}</strong>
+        <em :class="{ live: clock.state.clock?.clock_state === 'running' }">{{ clock.state.clock?.clock_state === 'running' ? '运行中' : '已暂停' }} · 批次 #{{ clock.state.clock?.simulation_run_id || '—' }}</em>
+      </div>
     </section>
-  </article>
+
+    <section class="ai-controls">
+      <button class="primary" :disabled="busy" @click="analyze">{{ busy ? '正在生成解读…' : '立即分析当前时刻' }}</button>
+      <button class="toggle" :class="{ on: autoOn }" :disabled="autoBusy" @click="toggleAuto">
+        <i></i>{{ autoOn ? '自动实时解读已开启' : '开启自动实时解读' }}
+      </button>
+      <label v-if="autoOn">解读间隔
+        <select :value="intervalSec" @change="changeInterval"><option :value="60">60 秒</option><option :value="120">120 秒</option><option :value="300">300 秒</option></select>
+      </label>
+      <span v-if="autoOn" class="auto-hint">模拟运行时每 {{ intervalSec }} 秒真实时间生成一条，自动消耗 DeepSeek 额度</span>
+      <span class="model-tag">{{ meta.model || 'deepseek-chat' }}</span>
+    </section>
+    <p v-if="meta.auto?.lastError" class="notice">自动解读最近一次失败：{{ meta.auto.lastError }}</p>
+    <p v-if="error" class="notice">{{ error }}</p>
+    <p v-if="!meta.aiConfigured" class="notice">尚未配置 DEEPSEEK_API_KEY，配置并重启后端后可使用 AI 解读。</p>
+
+    <div v-if="!latest" class="ai-empty">
+      <div class="pulse-ring"></div>
+      <h2>等待第一条 AI 解读</h2>
+      <p>让模拟时钟运行起来，点击“立即分析当前时刻”，或开启自动实时解读。</p>
+    </div>
+
+    <template v-else>
+      <section class="metrics-strip">
+        <article><span>等待请求</span><strong>{{ latest.snapshot.city_totals.waiting_requests }}</strong></article>
+        <article><span>可接司机</span><strong>{{ latest.snapshot.city_totals.available_drivers }}</strong></article>
+        <article><span>活动行程</span><strong>{{ latest.snapshot.city_totals.active_trips }}</strong></article>
+        <article><span>近 2h 完成</span><strong>{{ latest.snapshot.last_2h.completed }}</strong></article>
+        <article><span>近 2h 取消</span><strong>{{ latest.snapshot.last_2h.cancelled }}</strong></article>
+        <article><span>平均撮合等待</span><strong>{{ latest.snapshot.last_2h.avg_wait_seconds ?? '—' }}<small v-if="latest.snapshot.last_2h.avg_wait_seconds"> 秒</small></strong></article>
+      </section>
+
+      <article class="insight-main">
+        <header>
+          <div><span class="eyebrow">LATEST INSIGHT · #{{ latest.insight_id }}</span><h2>{{ nyLabel(latest.simulated_at) }} 运营态势</h2></div>
+          <div class="insight-meta"><span>{{ latest.trigger_kind === 'auto' ? '自动实时' : '手动分析' }}</span><span>{{ latest.model }}</span><span>{{ (latest.elapsed_ms / 1000).toFixed(1) }}s</span></div>
+        </header>
+        <p class="summary">{{ latest.analysis.summary }}</p>
+        <div class="insight-columns">
+          <section v-if="latest.analysis.key_findings?.length" class="findings">
+            <h3><b>01</b> 关键发现</h3>
+            <ul><li v-for="(f, i) in latest.analysis.key_findings" :key="i"><span>{{ String(i + 1).padStart(2, '0') }}</span><p>{{ f }}</p></li></ul>
+          </section>
+          <section v-if="latest.analysis.actions?.length" class="actions">
+            <h3><b>02</b> 建议行动</h3>
+            <ol><li v-for="(a, i) in latest.analysis.actions" :key="i">{{ a }}</li></ol>
+          </section>
+        </div>
+        <footer v-if="latest.analysis.caveats?.length"><strong>口径与限制</strong><p v-for="(c, i) in latest.analysis.caveats" :key="i">{{ c }}</p></footer>
+      </article>
+
+      <section v-if="history.length" class="history-block">
+        <div class="history-title"><h2>解读时间线</h2><span>每条快照均保留当时模拟时刻，不随后续运行改写</span></div>
+        <article v-for="item in history" :key="item.insight_id" class="history-item" :class="{ open: expanded === item.insight_id }">
+          <button class="history-head" @click="expanded = expanded === item.insight_id ? null : item.insight_id">
+            <span class="history-dot"></span>
+            <strong>{{ nyLabel(item.simulated_at) }}</strong>
+            <small>#{{ item.insight_id }} · {{ item.trigger_kind === 'auto' ? '自动' : '手动' }}</small>
+            <p>{{ item.analysis.summary }}</p>
+            <i>{{ expanded === item.insight_id ? '−' : '+' }}</i>
+          </button>
+          <div v-if="expanded === item.insight_id" class="history-detail">
+            <section v-if="item.analysis.key_findings?.length"><h4>关键发现</h4><ul><li v-for="f in item.analysis.key_findings" :key="f">{{ f }}</li></ul></section>
+            <section v-if="item.analysis.actions?.length"><h4>建议行动</h4><ul><li v-for="a in item.analysis.actions" :key="a">{{ a }}</li></ul></section>
+            <small v-for="c in item.analysis.caveats" :key="c">{{ c }}</small>
+          </div>
+        </article>
+      </section>
+    </template>
+    <p class="ai-disclaimer">AI 内容仅用于教学仿真辅助研判，需人工复核；不会自动执行调度，也不代表 TLC 真实运营事件。</p>
+  </div>
 </template>
 
 <style scoped>
-.strategy-header{display:flex;justify-content:space-between;align-items:end;gap:25px;margin:20px 0 24px;border-bottom:1px solid #cbd4d1;padding-bottom:20px}.strategy-header small{color:#687c83;letter-spacing:.12em}.strategy-header h1{margin:6px 0;font-size:30px;color:#1c3440}.strategy-header p{margin:0;color:#65747a}.strategy-now{min-width:190px;text-align:right}.strategy-now span,.strategy-now small{display:block}.strategy-now strong{display:block;font-size:20px;margin:5px 0}.strategy-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#cbd4d1;margin:20px 0}.strategy-stat-grid article{background:#fff;padding:16px}.strategy-stat-grid span{display:block;color:#6e7c80;font-size:12px}.strategy-stat-grid strong{display:block;font-size:25px;margin-top:5px}.strategy-columns{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin:20px 0}.strategy-columns .card p{line-height:1.7;font-size:13px}.strategy-record{border-top:1px solid #d5dcd8;padding:20px 2px}.strategy-record header{display:flex;justify-content:space-between;gap:15px}.strategy-record h3{margin:5px 0 12px;color:#233b46;font-size:18px}.strategy-record small{color:#728086}.record-tags{display:flex;gap:6px;flex-wrap:wrap;align-content:start}.record-tags span{font-size:11px;background:#eef2f0;padding:5px 8px;white-space:nowrap}.record-metrics{display:flex;gap:8px;flex-wrap:wrap}.record-metrics span{background:#f3f5f1;padding:8px 11px;font-size:12px}.strategy-record p{font-size:13px;line-height:1.6}.strategy-record ol{line-height:1.8;padding-left:24px}.strategy-record a{margin-right:12px;color:#276f88}.record-incident{color:#a35e30}.record-ai{border-left:3px solid #4d806f;background:#eef4f1;padding:13px 16px}.record-ai small{display:block;margin-top:5px}.strategy-record footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.strategy-record footer button{border:1px solid #cbd5d1;background:#fff;padding:7px 11px;color:#234554;cursor:pointer}.strategy-record footer button:disabled{opacity:.5}.ai-now-btn{border:1px solid #4d806f;background:#4d806f;color:#fff}.ai-current-card{margin:18px 0;border-left:4px solid #4d806f}.ai-summary{font-size:15px;line-height:1.8;color:#23403a}.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:12px 0}.ai-grid strong{color:#2f5c4d}.ai-grid ul{padding-left:20px;line-height:1.8;font-size:13px}.ai-caveat{display:block;color:#7a6a4a;margin-top:6px}.ai-close{border:none;background:none;font-size:22px;cursor:pointer;color:#687c83}@media(max-width:800px){.ai-grid{grid-template-columns:1fr}}@media(max-width:800px){.strategy-header{display:block}.strategy-now{text-align:left;margin-top:18px}.strategy-stat-grid{grid-template-columns:repeat(2,1fr)}.strategy-columns{grid-template-columns:1fr}.strategy-record header{display:block}}
+.ai-page{--ink:#162f36;--muted:#6b7f83;--teal:#2d7b6d;--teal-dark:#1e5a50;--line:#dce5e1;padding-bottom:30px}
+.ai-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:end;gap:30px;margin:22px 0 18px;padding:30px 34px;border-radius:18px;background:radial-gradient(circle at 85% 10%,rgba(87,174,148,.28),transparent 38%),linear-gradient(120deg,#102f35 0%,#173e40 58%,#1b4b45 100%);color:#f3f8f5;box-shadow:0 16px 40px rgba(20,54,52,.13)}
+.ai-hero:after{content:"";position:absolute;right:-50px;bottom:-100px;width:280px;height:280px;border:1px solid rgba(255,255,255,.09);border-radius:50%;box-shadow:0 0 0 42px rgba(255,255,255,.025),0 0 0 90px rgba(255,255,255,.018)}
+.ai-hero-copy{position:relative;z-index:1}.ai-hero-copy small{letter-spacing:.18em;color:#8fc9b7;font-size:11px}.ai-hero-copy h1{margin:8px 0 10px;font-size:32px;letter-spacing:.02em}.ai-hero-copy p{margin:0;max-width:590px;color:#bed3ca;font-size:14px;line-height:1.7}
+.ai-hero-clock{position:relative;z-index:1;min-width:225px;padding:16px 20px;border:1px solid rgba(255,255,255,.13);border-radius:12px;background:rgba(255,255,255,.055);backdrop-filter:blur(6px)}.ai-hero-clock span{font-size:12px;color:#9ebcb1}.ai-hero-clock strong{display:block;margin:6px 0;font-size:21px}.ai-hero-clock em{font-style:normal;font-size:12px;color:#c3d4cb}.ai-hero-clock em.live{color:#8ce0b8}
+.ai-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 18px}.ai-controls button{border-radius:9px;padding:10px 16px;cursor:pointer;font-size:13px}.ai-controls .primary{border:1px solid var(--teal);background:var(--teal);color:#fff;box-shadow:0 4px 12px rgba(45,123,109,.18)}.ai-controls .primary:hover{background:var(--teal-dark)}.ai-controls button:disabled{opacity:.55;cursor:wait}
+.ai-controls .toggle{display:flex;align-items:center;gap:8px;border:1px solid #bdcec6;background:#fff;color:#36564e}.ai-controls .toggle i{width:8px;height:8px;border-radius:50%;background:#a7b8b1}.ai-controls .toggle.on{border-color:#7db9a3;background:#edf7f1;color:#1f6651}.ai-controls .toggle.on i{background:#36a373;box-shadow:0 0 0 4px rgba(54,163,115,.14)}
+.ai-controls label{font-size:13px;color:var(--muted)}.ai-controls select{margin-left:6px;padding:7px;border:1px solid var(--line);border-radius:7px;background:#fff}.auto-hint{font-size:12px;color:#8a7250}.model-tag{margin-left:auto;padding:5px 9px;border-radius:6px;background:#eef2ef;color:#637970;font:11px monospace}
+.metrics-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:20px 0 16px}.metrics-strip article{padding:15px 16px;border:1px solid var(--line);border-radius:12px;background:#fff}.metrics-strip span{display:block;color:var(--muted);font-size:12px}.metrics-strip strong{display:block;margin-top:7px;color:var(--ink);font-size:26px;font-weight:650}.metrics-strip small{font-size:12px;font-weight:400;color:var(--muted)}
+.insight-main{border:1px solid #d5e3dc;border-radius:16px;background:linear-gradient(180deg,#fbfdfb,#f6faf7);box-shadow:0 10px 30px rgba(34,66,53,.06);overflow:hidden}.insight-main>header{display:flex;justify-content:space-between;gap:20px;align-items:start;padding:24px 28px 0}.eyebrow{font-size:10px;letter-spacing:.15em;color:#699383}.insight-main h2{margin:6px 0 0;font-size:22px;color:var(--ink)}.insight-meta{display:flex;gap:6px;flex-wrap:wrap}.insight-meta span{padding:5px 8px;border-radius:6px;background:#e8f0eb;color:#5a7669;font-size:11px;white-space:nowrap}
+.summary{margin:20px 28px 24px;padding-left:16px;border-left:3px solid #56a68b;color:#28473e;font-size:16px;line-height:1.9}
+.insight-columns{display:grid;grid-template-columns:1.15fr 1fr;gap:0;border-top:1px solid #e0eae3}.insight-columns section{padding:22px 28px}.insight-columns section+section{border-left:1px solid #e0eae3;background:#f0f6f2}.insight-columns h3{display:flex;align-items:center;gap:8px;margin:0 0 15px;color:#31574a;font-size:15px}.insight-columns h3 b{font-size:11px;color:#83a998;font-weight:500}.findings ul{list-style:none;margin:0;padding:0}.findings li{display:flex;gap:11px;margin:0 0 13px}.findings li>span{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#e1ede5;color:#54816d;font-size:10px}.findings li p{margin:2px 0 0;color:#4b5f56;font-size:13px;line-height:1.75}.actions ol{margin:0;padding-left:20px}.actions li{margin-bottom:13px;padding-left:5px;color:#3c584b;font-size:13px;line-height:1.75}.actions li::marker{color:#5b9b80;font-weight:700}
+.insight-main>footer{padding:16px 28px 20px;border-top:1px solid #e3eae4;background:#f7f7f1}.insight-main>footer strong{color:#8a7952;font-size:12px}.insight-main>footer p{margin:6px 0;color:#837c67;font-size:12px;line-height:1.6}
+.history-block{margin-top:28px}.history-title{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}.history-title h2{margin:0;color:var(--ink);font-size:20px}.history-title span{color:var(--muted);font-size:12px}.history-item{border-bottom:1px solid var(--line)}.history-head{display:grid;grid-template-columns:12px 165px 100px 1fr 20px;align-items:center;gap:12px;width:100%;padding:16px 4px;border:none;background:transparent;text-align:left;cursor:pointer}.history-dot{width:7px;height:7px;border-radius:50%;background:#80b5a0}.history-head strong{color:#36534a;font-size:14px}.history-head small{color:#8a9b93;font-size:11px}.history-head p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6b7b73;font-size:13px}.history-head i{font-style:normal;color:#7f9b8c;font-size:18px}.history-head:hover{background:#f6faf7}.history-item.open{background:#f7faf8}.history-detail{padding:0 24px 18px 205px}.history-detail h4{margin:12px 0 8px;color:#456b5a;font-size:13px}.history-detail ul{margin:0;padding-left:18px;color:#64776c;font-size:13px;line-height:1.8}.history-detail>small{display:block;margin-top:8px;color:#938770;font-size:11px}
+.ai-empty{padding:70px 20px;text-align:center;border:1px dashed #c6d8cf;border-radius:16px;background:#f8fbf9}.ai-empty h2{margin:16px 0 8px;color:#3c5e50;font-size:21px}.ai-empty p{color:var(--muted);font-size:13px}.pulse-ring{width:42px;height:42px;margin:auto;border:3px solid #b6d5c6;border-top-color:#3c9677;border-radius:50%;animation:spin 1.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.ai-disclaimer{margin-top:24px;color:#8a9890;font-size:11px;text-align:center}
+@media(max-width:1000px){.metrics-strip{grid-template-columns:repeat(3,1fr)}.history-head{grid-template-columns:12px 150px 1fr 20px}.history-head small{display:none}.history-detail{padding-left:20px}}
+@media(max-width:760px){.ai-hero{display:block;padding:24px}.ai-hero-clock{margin-top:20px}.insight-columns{grid-template-columns:1fr}.insight-columns section+section{border-left:none;border-top:1px solid #e0eae3}.metrics-strip{grid-template-columns:repeat(2,1fr)}.model-tag{margin-left:0}.history-title span{display:none}}
 </style>

@@ -1,19 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {detectSignals} from '../src/live-strategy.js'
 
-test('runtime demand gap is labelled as synthetic observation',()=>{
-  const signals=detectSignals({waiting_requests:5,available_drivers:1,finished:0,cancelled:0,incident_types:[]})
-  assert.deepEqual(signals.find(x=>x[0]==='demand_gap'),['demand_gap',5,'OBSERVED_SYNTHETIC'])
-})
-
-test('injected supply metrics are labelled as scenario input',()=>{
-  const signals=detectSignals({waiting_requests:5,available_drivers:1,incident_types:['demand_surge']})
-  assert.equal(signals.find(x=>x[0]==='demand_gap')[2],'SCENARIO_INJECTED')
-  assert.equal(signals.find(x=>x[0]==='incident_demand_surge')[2],'SCENARIO_INJECTED')
-})
-
-test('cancellation trigger requires enough completed observations',()=>{
-  assert.equal(detectSignals({finished:4,cancelled:2}).some(x=>x[0]==='cancellation_spike'),false)
-  assert.equal(detectSignals({finished:8,cancelled:2}).some(x=>x[0]==='cancellation_spike'),true)
+// 预置规则卡片已移除，实时策略页只保留 AI 解读流。
+// 此文件保留给后续快照/节流逻辑的无数据库单元测试。
+test('AI live strategy module loads without side effects', async () => {
+  const mod = await import('../src/live-strategy.js')
+  assert.equal(typeof mod.noteRuntimeAdvanced, 'function')
+  assert.equal(typeof mod.initLiveStrategyStorage, 'function')
 })

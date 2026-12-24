@@ -1,6 +1,6 @@
 import { query } from './db.js'
 import { invalidateDynamicCache } from './analysis-cache.js'
-import {recordCurrentStrategies} from './live-strategy.js'
+import {noteRuntimeAdvanced} from './live-strategy.js'
 
 let ticking=false
 let syncing=false
@@ -30,7 +30,7 @@ export async function syncRuntimeTo(target,{full=false}={}){
       cursor=next;chunks++
     }
     invalidateDynamicCache()
-    try{await recordCurrentStrategies()}catch(error){console.error('strategy snapshot failed:',error.message)}
+    if(chunks>0)noteRuntimeAdvanced()
     return result
   }finally{syncing=false}
 }

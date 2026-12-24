@@ -4,7 +4,7 @@ import {api} from '../api'
 import DataBadge from '../components/DataBadge.vue'
 import {nyLabel} from '../time'
 
-const data=ref({summary:{},drivers:[],reviews:[]}),loading=ref(true),error=ref('')
+const data=ref({summary:{},materials:{},drivers:[],reviews:[]}),loading=ref(true),error=ref('')
 const q=ref(''),rating=ref(''),page=ref(1)
 const fmt=n=>Number(n||0).toLocaleString()
 async function load(){
@@ -19,7 +19,7 @@ onMounted(load)
 
 <template>
   <div class="page-note">这里保存动态模拟曾生成的司机评价。回拨时间或重启项目不会删除历史归档；同一模拟批次的同一订单再次出现时只记录重放次数。所有评分与文字均为合成数据，不代表真实乘客反馈。</div>
-  <div class="toolbar"><DataBadge kind="SYNTHETIC" /><span>持久评价归档 · 与动态运行时账本分开</span><button @click="load">刷新归档</button></div>
+  <div class="toolbar"><DataBadge kind="SYNTHETIC" /><span>材料库 {{fmt(data.materials.total)}} 条 · 每星 200 条 · 按行程时段、等待、里程与费用生成</span><button @click="load">刷新归档</button></div>
   <div v-if="error" class="state error">{{error}}</div>
   <div v-else>
     <div class="kpis"><article><span>归档评价</span><strong>{{fmt(data.summary.review_count)}}</strong></article><article><span>模拟平均评分</span><strong>{{data.summary.average_rating??'—'}}<small v-if="data.summary.average_rating"> / 5</small></strong></article><article><span>低分评价</span><strong>{{fmt(data.summary.low_rating_count)}}</strong><small>1–2 星</small></article><article><span>订单重放</span><strong>{{fmt(data.summary.replay_count)}}</strong><small>不重复计入均分</small></article></div>

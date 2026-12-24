@@ -100,7 +100,7 @@ def sample(target: int=typer.Option(500_000,min=1), seed: int=typer.Option(20251
 @app.command("init-db")
 def init_db() -> None:
     s=settings(); url=require_url(s.database_url)
-    execute_sql_files(url,[s.root/'sql'/'00_bootstrap.sql',s.root/'sql'/'01_schema.sql',s.root/'sql'/'15_run_scoped_trip_constraint.sql',s.root/'sql'/'02_seed_reference.sql',s.root/'sql'/'03_views.sql',s.root/'sql'/'06_operational_derivatives.sql',s.root/'sql'/'08_decision_support.sql',s.root/'sql'/'10_dynamic_dispatch.sql',s.root/'sql'/'12_runtime_engine.sql',s.root/'sql'/'14_interactive_market.sql',s.root/'sql'/'16_live_strategy.sql',s.root/'sql'/'17_driver_reviews.sql',s.root/'sql'/'18_feedback_archive.sql'])
+    execute_sql_files(url,[s.root/'sql'/'00_bootstrap.sql',s.root/'sql'/'01_schema.sql',s.root/'sql'/'15_run_scoped_trip_constraint.sql',s.root/'sql'/'02_seed_reference.sql',s.root/'sql'/'03_views.sql',s.root/'sql'/'06_operational_derivatives.sql',s.root/'sql'/'08_decision_support.sql',s.root/'sql'/'10_dynamic_dispatch.sql',s.root/'sql'/'12_runtime_engine.sql',s.root/'sql'/'14_interactive_market.sql',s.root/'sql'/'16_live_strategy.sql',s.root/'sql'/'17_driver_reviews.sql',s.root/'sql'/'18_feedback_archive.sql',s.root/'sql'/'22_contextual_review_materials.sql'])
     console.print("[green]数据库结构初始化完成[/green]")
 
 
@@ -142,7 +142,7 @@ def small_e2e(months: str=typer.Option("2025-01"),target: int=typer.Option(20_00
     report=inspect_files(parquet_files(s));
     if report["missing_required"]: raise RuntimeError(f"缺少官方字段: {report['missing_required']}")
     build_aggregates(parquet_files(s),s.derived_dir); build_stratified_sample(parquet_files(s),s.derived_dir,target,20251103)
-    url=require_url(s.database_url); execute_sql_files(url,[s.root/'sql'/'00_bootstrap.sql',s.root/'sql'/'01_schema.sql',s.root/'sql'/'15_run_scoped_trip_constraint.sql',s.root/'sql'/'02_seed_reference.sql',s.root/'sql'/'03_views.sql',s.root/'sql'/'06_operational_derivatives.sql',s.root/'sql'/'08_decision_support.sql',s.root/'sql'/'10_dynamic_dispatch.sql',s.root/'sql'/'12_runtime_engine.sql',s.root/'sql'/'14_interactive_market.sql',s.root/'sql'/'16_live_strategy.sql',s.root/'sql'/'17_driver_reviews.sql',s.root/'sql'/'18_feedback_archive.sql'])
+    url=require_url(s.database_url); execute_sql_files(url,[s.root/'sql'/'00_bootstrap.sql',s.root/'sql'/'01_schema.sql',s.root/'sql'/'15_run_scoped_trip_constraint.sql',s.root/'sql'/'02_seed_reference.sql',s.root/'sql'/'03_views.sql',s.root/'sql'/'06_operational_derivatives.sql',s.root/'sql'/'08_decision_support.sql',s.root/'sql'/'10_dynamic_dispatch.sql',s.root/'sql'/'12_runtime_engine.sql',s.root/'sql'/'14_interactive_market.sql',s.root/'sql'/'16_live_strategy.sql',s.root/'sql'/'17_driver_reviews.sql',s.root/'sql'/'18_feedback_archive.sql',s.root/'sql'/'22_contextual_review_materials.sql'])
     register_manifest(url,s.raw_dir/'manifest.json',20251103); console.print_json(data=load_derived(url,s.derived_dir,s.geo_dir))
 
 

@@ -14,5 +14,5 @@ if (-not (Test-Path -LiteralPath $PythonExe)) { throw 'Python virtual environmen
 & $PythonExe -m tlc_pipeline.cli simulate --target $SimulationTrips --seed $Seed
 & $PythonExe -m tlc_pipeline.cli experiment
 & $PythonExe -m tlc_pipeline.cli validate
-Write-Host 'Small end-to-end pipeline completed. You may now increase SampleRows to 500000 and SimulationTrips to 50000.' -ForegroundColor Green
+Write-Host 'Small end-to-end pipeline completed. You may now increase SampleRows to 1000000 and SimulationTrips to 200000.' -ForegroundColor Green
 

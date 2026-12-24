@@ -78,7 +78,11 @@ def load_derived(database_url: str, derived_dir: Path, geo_dir: Path) -> dict:
     sample_path = str((derived_dir/'trip_sample.parquet').resolve()).replace("'","''")
     sample_out = str(sample_csv.resolve()).replace("'","''")
     con.execute(f"""COPY (SELECT sf.source_file_id,s.source_row_number,p.platform_id,s.dispatching_base_num,s.originating_base_num,
-      timezone('America/New_York',s.request_datetime),timezone('America/New_York',s.on_scene_datetime),timezone('America/New_York',s.pickup_datetime),timezone('America/New_York',s.dropoff_datetime),
+      timezone('America/New_York',s.request_datetime),timezone('America/New_York',s.on_scene_datetime),
+      CASE WHEN timezone('America/New_York',s.dropoff_datetime)<=timezone('America/New_York',s.pickup_datetime)
+        THEN timezone('America/New_York',s.dropoff_datetime)-greatest(s.trip_seconds,1)*interval '1 second'
+        ELSE timezone('America/New_York',s.pickup_datetime) END,
+      timezone('America/New_York',s.dropoff_datetime),
       s.pickup_zone_id,s.dropoff_zone_id,s.trip_miles,s.trip_seconds,s.base_passenger_fare,s.tolls,s.bcf,s.sales_tax,s.congestion_surcharge,s.airport_fee,s.tips,s.driver_pay,s.cbd_congestion_fee,
       upper(coalesce(cast(s.shared_request_flag as varchar),''))='Y',upper(coalesce(cast(s.shared_match_flag as varchar),''))='Y',
       upper(coalesce(cast(s.wav_request_flag as varchar),''))='Y',upper(coalesce(cast(s.wav_match_flag as varchar),''))='Y',
@@ -131,7 +135,7 @@ def load_derived(database_url: str, derived_dir: Path, geo_dir: Path) -> dict:
 
 def validate_database(database_url: str) -> list[dict]:
     checks = {
-        "base_table_count": "SELECT count(*)=41 ok, count(*) value FROM information_schema.tables WHERE table_schema IN ('raw','core','sim','analytics','knowledge') AND table_type='BASE TABLE'",
+        "base_table_count": "SELECT count(*)=45 ok, count(*) value FROM information_schema.tables WHERE table_schema IN ('raw','core','sim','analytics','knowledge') AND table_type='BASE TABLE'",
         "cancel_not_real": "SELECT count(*)=0 ok,count(*) value FROM sim.order_request WHERE status='cancelled' AND linked_trip_id IS NOT NULL",
         "trip_time_order": "SELECT count(*)=0 ok,count(*) value FROM core.trip_sample WHERE dropoff_at<=pickup_at",
         "source_labels": "SELECT count(*)=0 ok,count(*) value FROM core.trip_sample WHERE source_label<>'REAL_TLC_SAMPLE'",

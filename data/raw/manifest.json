@@ -1,58 +1,8 @@
 {
   "files": [
     {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-01.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-01.parquet",
-      "byte_size": 472757547,
-      "sha256": "9897de352aa52cea36b70348cc6721b8d4494327ce39c85f0dba83d86ecaa098",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2024,
-      "source_month": 1
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-02.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-02.parquet",
-      "byte_size": 462475428,
-      "sha256": "54bafa7bcf3f06e7833fcbccf7ef158eb793a72ee1c4bb8bf080e56ae71a15d6",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2024,
-      "source_month": 2
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-03.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-03.parquet",
-      "byte_size": 507940560,
-      "sha256": "ff25b93f890f889637963b749d0839ec5a15f075d23ea5297b3312ed9a10d6d9",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2024,
-      "source_month": 3
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-04.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-04.parquet",
-      "byte_size": 476115643,
-      "sha256": "1493f3edd0486bf6c3f949cb5a66ec49e9d04f7ad6e94f85626f16aa6fec7260",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2024,
-      "source_month": 4
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-05.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-05.parquet",
-      "byte_size": 498575918,
-      "sha256": "152db11cbc95a796fea0b9cb26184b3c4cfad181fa9d7488d4c61f06c521b4b5",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2024,
-      "source_month": 5
-    },
-    {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-06.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-06.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-06.parquet",
       "byte_size": 484417715,
       "sha256": "4772ee1ab01e639a5db74169b49049f74f0f46a0c925fd3b67f9f068221f6373",
       "etag": null,
@@ -62,7 +12,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-07.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-07.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-07.parquet",
       "byte_size": 468437522,
       "sha256": "3a511a8df72441d72b32f6ce9829e29f5d61666e37f1b40b8d352cc5830c81e1",
       "etag": null,
@@ -72,7 +22,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-08.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-08.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-08.parquet",
       "byte_size": 465991646,
       "sha256": "99fd2913d2c8935e4c1d166f229290a90971b6564c490a8ba2a257de9e08fae2",
       "etag": null,
@@ -82,7 +32,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-09.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-09.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-09.parquet",
       "byte_size": 466470118,
       "sha256": "d2d26d608a775555128a2b435d375f5d25d3d8125b688c57fc60d5a0fb5a1d3b",
       "etag": null,
@@ -92,7 +42,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-10.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-10.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-10.parquet",
       "byte_size": 485102359,
       "sha256": "8ee625798a6543148c3a3e33df5e2cf44acb17af904dbfff925d1cd4f077afb5",
       "etag": null,
@@ -102,7 +52,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-11.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-11.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-11.parquet",
       "byte_size": 480228052,
       "sha256": "cc3547280a9ff6edb4eaa467a3aa0ea2a372fca746e3e733d1ea3152d56daed3",
       "etag": null,
@@ -112,7 +62,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-12.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-12.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2024-12.parquet",
       "byte_size": 507534115,
       "sha256": "dcf0885722bc76ab7b5f22a23b784513caf7e7c2b23381ed854610c436c48887",
       "etag": null,
@@ -122,7 +72,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-01.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-01.parquet",
       "byte_size": 491076642,
       "sha256": "fcdef276f4e9887f2beab30590165cdea74caef50a1313d71fa01ff6afacca3a",
       "etag": null,
@@ -132,7 +82,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-02.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-02.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-02.parquet",
       "byte_size": 461632254,
       "sha256": "2077477d4d841b8ec40a3839b629f08f45f6802ca016adc1e01d6d8cffd2cf23",
       "etag": null,
@@ -142,7 +92,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-03.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-03.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-03.parquet",
       "byte_size": 501783767,
       "sha256": "671399467732b00653307525421bfc6004e6a45be1fadd5e4b8fa3d11da22043",
       "etag": null,
@@ -152,7 +102,7 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-04.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-04.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-04.parquet",
       "byte_size": 487219586,
       "sha256": "d1edcd63ba37e87e0c6fda58cfc12352c0aa9ad9ad88dd2992094bc1ecd1e3b1",
       "etag": null,
@@ -162,83 +112,13 @@
     },
     {
       "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-05.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-05.parquet",
+      "local_path": "D:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-05.parquet",
       "byte_size": 517386544,
       "sha256": "424be0dcc1248fd83dbf235805f2d475e19196ad64dc2e1d2e9c7b771851585a",
       "etag": null,
       "download_status": "complete",
       "source_year": 2025,
       "source_month": 5
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-06.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-06.parquet",
-      "byte_size": 490819474,
-      "sha256": "f26bbe980f037a15f47f40da4ad7102b7aaebe0c9a8f3c1f6d058c6652007c88",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 6
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-07.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-07.parquet",
-      "byte_size": 487222980,
-      "sha256": "cae4e3d120f9af1a7369dad915dfe9beadda914b08a38ee8c045a4d09f085712",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 7
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-08.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-08.parquet",
-      "byte_size": 479574607,
-      "sha256": "e2efc965d31bd10f23224f5e007b463d037c45fbdaa6ded23c5deab01ec8d3b7",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 8
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-09.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-09.parquet",
-      "byte_size": 480851341,
-      "sha256": "1744115e019e2f6e1e41214afb33f087a303620834c42021c642c5afca042d6f",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 9
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-10.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-10.parquet",
-      "byte_size": 518486063,
-      "sha256": "5610c7bcbe2aadd14761858eb7b94d3b01a2ee03d299c05f3575f72357f5b81a",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 10
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-11.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-11.parquet",
-      "byte_size": 507485661,
-      "sha256": "a17ebafe3b6b1927f9b1b4cfc9062a328867b79a871ce762bfb16a841024f1e0",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 11
-    },
-    {
-      "source_url": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-12.parquet",
-      "local_path": "E:\\结课作业\\大三上\\分布式\\大作业\\tlc\\data\\raw\\fhvhv_tripdata_2025-12.parquet",
-      "byte_size": 535754793,
-      "sha256": "897e541b2a998df118dc5cc2b4182b74d14f6d0f2a950ef2bac3a8924ce6e95f",
-      "etag": null,
-      "download_status": "complete",
-      "source_year": 2025,
-      "source_month": 12
     }
   ],
   "registration_method": "user_local_files"

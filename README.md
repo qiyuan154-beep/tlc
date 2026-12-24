@@ -17,7 +17,7 @@
 tlc/
 ├─ config/                 项目参数与平台映射
 ├─ data/                   raw 外部原始、derived 中间结果、geo 区划
-├─ sql/                    5 schema、40 张基础表、视图、运行时函数、分析 SQL、验证
+├─ sql/                    数据库 schema、基础表、视图、运行时函数、分析 SQL、验证
 ├─ python/src/tlc_pipeline 下载/检查/聚合/抽样/导入/模拟/实验 CLI
 ├─ backend/                Express REST API
 ├─ frontend/               Vue 3 历史数据与动态模拟双视角看板
@@ -65,12 +65,12 @@ Set-ExecutionPolicy -Scope Process Bypass
 小规模确认后扩展为目标规模：
 
 ```powershell
-.\scripts\Run-Data-Pipeline.ps1 -Months '2024-01:2025-12' -SampleRows 500000 -SimulationTrips 200000
+.\scripts\Run-Data-Pipeline.ps1 -Months '2024-06:2025-05' -SampleRows 1000000 -SimulationTrips 200000
 ```
 
-原始 3900 万级行程不全量塞入 PostgreSQL：DuckDB 直接扫描 Parquet 生成全量小时/区域与 OD 聚合，PostgreSQL 只保存约 50 万分层样本及聚合结果。
+当前一年原始数据共 239,856,188 条行程，不直接全量塞入 PostgreSQL：DuckDB 直接扫描 Parquet 生成全量小时/区域与 OD 聚合，PostgreSQL 保存 100 万分层样本及聚合结果。
 
-当前数据库保留 50 万条真实分层样本，覆盖纽约当地时间 2024-01-01 至 2025-12-31。模拟输入按时间从这 50 万条中均匀选取 20 万条，使动态批次覆盖完整两年的上车日期。20 万条是两年范围内的总量；最后一单可能跨年下车，因此模拟窗口结束时间可能是 2026-01-01。
+当前数据库保留 100 万条真实分层样本，上车时间覆盖纽约当地时间 2024-06-01 00:00:22 至 2025-05-31 23:59:35。模拟输入按时间从这 100 万条中均匀选取 20 万条，使动态批次覆盖完整一年的上车日期。20 万条是一年范围内的总量；最后一单可能跨日下车，因此模拟窗口结束时间略晚于 2025-06-01 00:00。
 
 ## 5. 启动 API 与看板
 
@@ -106,7 +106,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 当前模拟器默认以 20% 的概率对每条候选行程独立抽取合成取消请求，因此实际取消数随固定种子复现，但不强制等于 10,000。取消请求独立于真实已完成 Trip，用于派单前、接单后、到达后三阶段分析。20% 是教学仿真参数，不是 TLC 或任何平台的真实取消率；修改算法后需重新运行 `simulate` 才能更新历史页已有批次。
 
-如果旧版在 `core.hourly_zone_metric` 因 2025-03-09 夏令时重复键中断，已有 Parquet、聚合和 50 万样本无需重算。更新代码后从项目根目录继续：
+如果旧版在 `core.hourly_zone_metric` 因 2025-03-09 夏令时重复键中断，已有 Parquet、聚合和 100 万样本无需重算。更新代码后从项目根目录继续：
 
 ```powershell
 .\scripts\Start-Postgres.ps1
@@ -117,7 +117,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\.venv\Scripts\tlc.exe validate
 ```
 
-`load` 会重新装载 core 层；修复版在纽约本地时间转成 `timestamptz` 后合并夏令时折叠键，并按行程数重新加权平均值，因此不丢弃冲突小时的订单。
+`load` 会重新装载 core 层；修复版在纽约本地时间转成 `timestamptz` 后合并夏令时折叠键，并按行程数重新加权平均值，因此不丢弃冲突小时的订单。对春季夏令时不存在时段造成的极个别时间倒置记录，保留下车时刻并按原始行程秒数回推上车时刻。
 
 ## 6. Python CLI
 
@@ -128,7 +128,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\.venv\Scripts\tlc.exe prepare-zones
 .\.venv\Scripts\tlc.exe inspect
 .\.venv\Scripts\tlc.exe aggregate
-.\.venv\Scripts\tlc.exe sample --target 500000 --seed 20251103
+.\.venv\Scripts\tlc.exe sample --target 1000000 --seed 20251103
 .\.venv\Scripts\tlc.exe init-db
 .\.venv\Scripts\tlc.exe load --seed 20251103
 .\.venv\Scripts\tlc.exe simulate --target 200000 --seed 20251103

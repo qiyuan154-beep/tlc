@@ -5,7 +5,7 @@ DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM information_schema.tables
   WHERE table_schema IN ('raw','core','sim','analytics','knowledge') AND table_type='BASE TABLE';
-  IF n <> 41 THEN RAISE EXCEPTION 'Expected 41 base tables, found %', n; END IF;
+  IF n <> 45 THEN RAISE EXCEPTION 'Expected 45 base tables, found %', n; END IF;
 END $$;
 
 SELECT 'invalid_trip_time' check_code, count(*) failed_rows

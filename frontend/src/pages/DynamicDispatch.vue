@@ -1,7 +1,7 @@
 <script setup>
 import * as echarts from 'echarts'
 import {computed,inject,onBeforeUnmount,onMounted,ref} from 'vue'
-import {api,apiPatch,apiPost,base} from '../api'
+import {api,base} from '../api'
 import BaseChart from '../components/BaseChart.vue'
 import DataBadge from '../components/DataBadge.vue'
 import StatePanel from '../components/StatePanel.vue'
@@ -9,7 +9,6 @@ import {nyLabel} from '../time'
 import {useRemote} from '../composables/useRemote'
 
 const filters=inject('filters'),globalClock=inject('globalClock'),market=ref([]),requests=ref([]),drivers=ref([]),matches=ref([]),strategies=ref([])
-const strategyCases=ref([]),strategyBusy=ref(false),strategyMessage=ref('')
 const zoneId=ref(filters.zoneId||''),geoReady=ref(false),busy=ref(false),mapZoom=ref(1),mapCenter=ref(null),{loading,error,run}=useRemote()
 const selected=computed(()=>market.value.find(x=>Number(x.zone_id)===Number(zoneId.value)))
 const activeStrategies=computed(()=>strategies.value.filter(x=>x.incident_status==='active').slice(0,8))
@@ -39,8 +38,8 @@ async function load(){
   if(busy.value)return;busy.value=true
   try{
     const q=zoneId.value?{zoneId:zoneId.value}:{}
-    const [m,r,d,x,s,manual,identities,cases]=await Promise.all([
-      api('/dynamic/market'),api('/dynamic/requests',{...q,status:'waiting',limit:500}),api('/dynamic/drivers',{...q,available:true}),api('/dynamic/matches',q),api('/dynamic/strategies'),api('/interactive/state'),api('/interactive/identities'),api('/live-strategy/cases',{...q,limit:30})
+    const [m,r,d,x,s,manual,identities]=await Promise.all([
+      api('/dynamic/market'),api('/dynamic/requests',{...q,status:'waiting',limit:500}),api('/dynamic/drivers',{...q,available:true}),api('/dynamic/matches',q),api('/dynamic/strategies'),api('/interactive/state'),api('/interactive/identities')
     ])
     const zoneMap=new Map(m.data.map(row=>[Number(row.zone_id),{...row}]))
     const zoneInfo=new Map(identities.data.zones.map(row=>[Number(row.zone_id),row]))
@@ -59,7 +58,7 @@ async function load(){
     market.value=[...zoneMap.values()].filter(row=>row.zone_id)
     requests.value=[...manual.data.requests.filter(row=>row.status==='waiting').map(row=>({...row,passenger_request_id:`manual-${row.request_id}`,request_at:row.requested_at,desired_pickup_at:row.requested_at,party_size:1,service_class:'standard',max_wait_seconds:600,phone_masked:'演示请求',live_status:'waiting'})),...r.data].filter(row=>!zoneId.value||Number(row.pickup_zone_id)===Number(zoneId.value))
     drivers.value=[...manual.data.drivers.filter(row=>row.online&&!row.busy&&!row.in_planned_pool).map(row=>({...row,availability_status:'手动上线',current_zone_id:row.zone_id})),...d.data].filter(row=>!zoneId.value||Number(row.current_zone_id)===Number(zoneId.value))
-    matches.value=[...manual.data.matches.map(row=>({...row,dispatch_match_id:`manual-${row.match_id}`,order_code:`手动 #${row.request_id}`,matched_at:row.accepted_at,live_status:row.status,actual_end_at:row.ended_at})),...x.data].filter(row=>!zoneId.value||Number(row.pickup_zone_id)===Number(zoneId.value));strategies.value=s.data;strategyCases.value=cases.data
+    matches.value=[...manual.data.matches.map(row=>({...row,dispatch_match_id:`manual-${row.match_id}`,order_code:`手动 #${row.request_id}`,matched_at:row.accepted_at,live_status:row.status,actual_end_at:row.ended_at})),...x.data].filter(row=>!zoneId.value||Number(row.pickup_zone_id)===Number(zoneId.value));strategies.value=s.data
   }finally{busy.value=false}
 }
 async function selectPoint(p){if(p?.data?.zoneId){zoneId.value=p.data.zoneId;await load()}}
@@ -68,21 +67,6 @@ function applyZone(){filters.zoneId=zoneId.value}
 function captureMapRoam(state){if(Number.isFinite(Number(state?.zoom)))mapZoom.value=Number(state.zoom);if(Array.isArray(state?.center))mapCenter.value=state.center}
 function changeMapZoom(factor){mapZoom.value=Math.max(1,Math.min(12,mapZoom.value*factor))}
 function resetMap(){mapZoom.value=1;mapCenter.value=null}
-async function analyzeNow(){
-  strategyBusy.value=true;strategyMessage.value=''
-  try{const result=await apiPost('/live-strategy/analyze');strategyMessage.value=`已分析当前时刻，新增 ${result.data.inserted} 条案例`;await load()}
-  catch(e){strategyMessage.value=e.message}finally{strategyBusy.value=false}
-}
-async function aiExplain(item){
-  strategyBusy.value=true;strategyMessage.value=''
-  try{await apiPost(`/live-strategy/cases/${item.case_id}/ai`);await load()}
-  catch(e){strategyMessage.value=e.message}finally{strategyBusy.value=false}
-}
-async function reviewCase(item,status){
-  strategyBusy.value=true;strategyMessage.value=''
-  try{await apiPatch(`/live-strategy/cases/${item.case_id}`,{status,note:status==='dismissed'?'人工关闭该条建议':'人工复核'});await load()}
-  catch(e){strategyMessage.value=e.message}finally{strategyBusy.value=false}
-}
 let timer
 onMounted(()=>run(async()=>{const geo=await fetch(base+'/zones/geojson').then(r=>{if(!r.ok)throw new Error('区划文件尚未准备');return r.json()});echarts.registerMap('NYC_DYNAMIC',geo);geoReady.value=true;await load();timer=setInterval(load,2000)}).catch(()=>{}))
 onBeforeUnmount(()=>clearInterval(timer))
@@ -112,20 +96,7 @@ onBeforeUnmount(()=>clearInterval(timer))
       </div>
     </div>
 
-    <article class="card live-case-panel"><div class="card-title"><div><h2>实时策略分析 · 最近案例</h2><p>每个案例保存触发时刻、区域和指标快照。回拨时间或重启后仍可查看。</p></div><RouterLink to="/live/strategy">打开完整策略分析 ↗</RouterLink><button :disabled="strategyBusy" @click="analyzeNow">分析当前时刻</button></div>
-      <p v-if="strategyMessage" class="notice">{{strategyMessage}}</p>
-      <div v-if="!strategyCases.length" class="empty-inline">当前筛选下还没有触发案例。可推进模拟时间，或点击“分析当前时刻”。</div>
-      <div class="strategy-case" v-for="item in strategyCases.slice(0,3)" :key="item.case_id">
-        <div class="strategy-case-head"><div><small>{{nyLabel(item.observed_at)}} · {{item.zone_name}} · 案例 #{{item.case_id}}</small><h3>{{item.title}}</h3></div><span>{{item.signal_class==='SCENARIO_INJECTED'?'预置情景':'合成运行观测'}} · P{{item.severity}} · {{item.review_status}}</span></div>
-        <div class="strategy-case-metrics"><span>等待 <b>{{f(item.evidence.waiting_requests)}}</b></span><span>可接司机 <b>{{f(item.evidence.available_drivers)}}</b></span><span>近 2 小时结束 <b>{{f(item.evidence.finished)}}</b></span><span>取消 <b>{{f(item.evidence.cancelled)}}</b></span><span>平均撮合等待 <b>{{item.evidence.avg_wait_seconds==null?'—':item.evidence.avg_wait_seconds+' 秒'}}</b></span></div>
-        <p v-if="item.evidence.active_incidents" class="notice">情景注入：{{item.evidence.active_incidents}}。倍率是预置演练条件。</p>
-        <ol><li v-for="step in item.action_steps" :key="step">{{step}}</li></ol>
-        <p>预期：{{item.expected_effect}}；代价：{{item.tradeoff}}</p><p>停止条件：{{item.rollback_condition}}</p>
-        <p v-if="item.source_refs?.length" class="strategy-case-refs">资料：<a v-for="url in item.source_refs" :key="url" :href="url" target="_blank" rel="noopener noreferrer">TLC 官方原件 ↗</a></p>
-        <div v-if="item.ai_analysis" class="strategy-case-ai"><strong>DeepSeek 辅助解读 · {{item.model_name}}（待复核）</strong><p>{{item.ai_analysis.summary}}</p><ul><li v-for="step in item.ai_analysis.actions" :key="step">{{step}}</li></ul><small v-for="caveat in item.ai_analysis.caveats" :key="caveat">{{caveat}}</small></div>
-        <div class="strategy-case-actions"><button :disabled="strategyBusy" @click="aiExplain(item)">生成 AI 解读</button><button :disabled="strategyBusy" @click="reviewCase(item,'reviewed')">标记已复核</button><button :disabled="strategyBusy" @click="reviewCase(item,'dismissed')">关闭建议</button></div>
-      </div>
-    </article>
+    <article class="card live-ai-entry"><div><small>REALTIME AI OPERATIONS</small><h2>AI 实时运营解读</h2><p>持续读取当前供需、撮合与取消快照，生成有数据依据的态势判断与行动建议。</p></div><RouterLink to="/live/strategy">进入 AI 实时分析 ↗</RouterLink></article>
 
     <article class="card"><div class="card-title"><div><h2>等待撮合的乘客请求</h2><p>司机接受后，该请求从这里消失并进入撮合表。</p></div><DataBadge kind="SYNTHETIC" /></div><div class="table-wrap dynamic-table"><table><thead><tr><th>请求时间</th><th>乘客</th><th>脱敏联系</th><th>上车区域</th><th>目的区域</th><th>人数</th><th>车型</th><th>最长等待</th><th>状态</th></tr></thead><tbody><tr v-for="r in requests" :key="r.passenger_request_id"><td>{{nyLabel(r.request_at)}}</td><td>{{r.passenger_code}}</td><td>{{r.phone_masked}}</td><td>{{r.pickup_zone}}</td><td>{{r.dropoff_zone}}</td><td>{{r.party_size}}</td><td>{{r.service_class}}</td><td>{{Math.round(r.max_wait_seconds/60)}} 分钟</td><td><b class="status waiting">等待司机</b></td></tr></tbody></table></div></article>
 
@@ -139,22 +110,8 @@ onBeforeUnmount(()=>clearInterval(timer))
 </template>
 
 <style scoped>
-.live-case-panel{margin:20px 0}
-.strategy-case{border-top:1px solid #d9ddd9;padding:19px 3px 16px}
-.strategy-case-head{display:flex;justify-content:space-between;gap:18px;align-items:start}
-.strategy-case-head small{color:#68767b}.strategy-case-head h3{margin:5px 0 10px;font-size:18px;color:#20333d}
-.strategy-case-head span{font-size:12px;color:#8a6447;white-space:nowrap}
-.strategy-case-metrics{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0 15px}
-.strategy-case-metrics span{padding:8px 11px;background:#f3f4f0;font-size:12px;color:#57666d}
-.strategy-case-metrics b{color:#213843;font-size:15px;margin-left:3px}
-.strategy-case ol{margin:10px 0;padding-left:24px;line-height:1.8}
-.strategy-case p{margin:8px 0;font-size:13px;line-height:1.6}
-.strategy-case-refs a{margin-right:12px;color:#286b85}
-.strategy-case-ai{background:#edf3f0;border-left:3px solid #427965;padding:13px 16px;margin:12px 0}
-.strategy-case-ai ul{margin:8px 0;padding-left:20px}.strategy-case-ai small{display:block;color:#58666c;margin-top:5px}
-.strategy-case-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.strategy-case-actions button{border:1px solid #ccd4d1;background:#fff;padding:7px 12px;cursor:pointer;color:#254453}
-.strategy-case-actions button:disabled{opacity:.5;cursor:default}
+.live-ai-entry{display:flex;justify-content:space-between;align-items:center;gap:24px;margin:20px 0;padding:24px 28px;border:1px solid #d5e3dc;background:linear-gradient(120deg,#f4faf6,#edf5f0)}
+.live-ai-entry small{letter-spacing:.14em;color:#6a9582;font-size:10px}.live-ai-entry h2{margin:7px 0;color:#254a3d;font-size:21px}.live-ai-entry p{margin:0;color:#6c8075;font-size:13px}.live-ai-entry a{flex:none;padding:10px 15px;border-radius:8px;background:#2d7b6d;color:#fff;text-decoration:none;font-size:13px}
 @media(max-width:700px){.strategy-case-head{display:block}.strategy-case-head span{white-space:normal}}
 </style>
 

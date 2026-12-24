@@ -11,10 +11,24 @@ export function aiModel () {
   return process.env.DEEPSEEK_MODEL || 'deepseek-chat'
 }
 
+const findingSchema = z.object({
+  dimension: z.string().max(60),
+  finding: z.string().max(600),
+  evidence: z.string().max(400)
+})
+const actionSchema = z.object({
+  priority: z.coerce.number().int().min(1).max(5),
+  target: z.string().max(160),
+  action: z.string().max(600),
+  review_after: z.string().max(100)
+})
 const outputSchema = z.object({
   summary: z.string().max(3000),
+  window_analysis: z.array(findingSchema).max(8).default([]),
+  current_analysis: z.array(findingSchema).max(8).default([]),
+  // 兼容已保存的旧版文字建议；新生成结果使用结构化行动项。
   key_findings: z.array(z.string().max(500)).max(8).default([]),
-  actions: z.array(z.string().max(500)).max(8).default([]),
+  actions: z.array(z.union([z.string().max(500), actionSchema])).max(8).default([]),
   caveats: z.array(z.string().max(500)).max(8).default([])
 })
 

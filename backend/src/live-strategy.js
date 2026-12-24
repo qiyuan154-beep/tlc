@@ -2,6 +2,7 @@ import {Router} from 'express'
 import {z} from 'zod'
 import {readFile} from 'node:fs/promises'
 import {query} from './db.js'
+import {callDeepSeek,aiConfigured,aiModel} from './deepseek.js'
 
 export const liveStrategy=Router()
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next)
@@ -152,7 +153,7 @@ liveStrategy.post('/cases/:id/ai',wrap(async(req,res)=>{
   const id=z.coerce.number().int().positive().parse(req.params.id)
   const [item]=await query('SELECT * FROM analytics.live_strategy_case WHERE case_id=$1',[id])
   if(!item)return res.status(404).json({error:{message:'策略记录不存在'}})
-  if(!process.env.DEEPSEEK_API_KEY)return res.status(503).json({error:{message:'请在 .env 配置 DEEPSEEK_API_KEY 后重启后端'}})
+  if(!aiConfigured())return res.status(503).json({error:{message:'请在 .env 配置 DEEPSEEK_API_KEY 后重启后端'}})
   const sourceFiles= item.signal_code==='long_wait'
     ? ['dictionaries/hvfhs_trip_data_dictionary_2025.txt','policy/fhv_wait_time_rules_2025_01.txt']
       : ['dictionaries/hvfhs_trip_data_dictionary_2025.txt']
@@ -161,25 +162,64 @@ liveStrategy.post('/cases/:id/ai',wrap(async(req,res)=>{
     const content=await readFile(new URL(`../../data/knowledge_sources/text/${name}`,import.meta.url),'utf8').catch(()=>null)
     if(content)references.push({file:name,excerpt:content.slice(0,1800)})
   }
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000)
   let payload
   try{
-    const response=await fetch(`${process.env.DEEPSEEK_BASE_URL||'https://api.deepseek.com'}/chat/completions`,{
-      method:'POST',signal:controller.signal,headers:{Authorization:`Bearer ${process.env.DEEPSEEK_API_KEY}`,'Content-Type':'application/json'},
-      body:JSON.stringify({model:process.env.DEEPSEEK_MODEL||'deepseek-flash',temperature:0.2,max_tokens:700,
-        response_format:{type:'json_object'},messages:[
-          {role:'system',content:'你是网约车运营分析助手。仅根据给出的合成数据与官方材料摘录写 JSON。不得伪称真实平台事件，不得编造收益、引文、政策生效日期或因果关系。JSON 格式：{"summary":"...","actions":["..."],"caveats":["..."]}。'},
-          {role:'user',content:JSON.stringify({case_id:id,observed_at:item.observed_at,signal_class:item.signal_class,
-            title:item.title,evidence:item.evidence,rule_actions:item.action_steps,official_excerpts:references})}
-        ]})})
-    if(!response.ok)throw new Error(`DeepSeek HTTP ${response.status}`)
-    const raw=await response.json(),content=raw.choices?.[0]?.message?.content
-    if(!content?.trim())throw new Error('DeepSeek 返回空内容')
-    payload=z.object({summary:z.string().max(2000),actions:z.array(z.string().max(500)).max(8),caveats:z.array(z.string().max(500)).max(8)}).parse(JSON.parse(content))
-  }catch(error){return res.status(502).json({error:{message:`AI 生成失败：${error.message}`}})}
-  finally{clearTimeout(timeout)}
+    payload=await callDeepSeek({
+      systemPrompt:'你是网约车运营分析助手。仅根据给出的合成数据与官方材料摘录写 JSON。不得伪称真实平台事件，不得编造收益、引文、政策生效日期或因果关系。JSON 格式：{"summary":"...","actions":["..."],"caveats":["..."]}。',
+      userPayload:{case_id:id,observed_at:item.observed_at,signal_class:item.signal_class,
+        title:item.title,evidence:item.evidence,rule_actions:item.action_steps,official_excerpts:references},
+      maxTokens:1200,timeoutMs:60000
+    })
+  }catch(error){return res.status(error.status||502).json({error:{message:`AI 生成失败：${error.message}`}})}
   const [saved]=await query(`UPDATE analytics.live_strategy_case SET ai_analysis=$2::jsonb,model_name=$3,
     ai_generated_at=now(),source_refs=$4::jsonb WHERE case_id=$1 RETURNING *`,
-    [id,JSON.stringify(payload),process.env.DEEPSEEK_MODEL||'deepseek-flash',JSON.stringify(item.source_refs)])
+    [id,JSON.stringify(payload),aiModel(),JSON.stringify(item.source_refs)])
   res.json({data:saved,meta:{notice:'AI 是待人工复核的解释，不改变规则判断或模拟数据'}})
+}))
+
+// AI 实时综合解读：不依赖预置规则卡片，直接把当前模拟时刻的运营快照发给模型。
+// 快照来自合成运行时与预置事件，元信息中明确标注，不冒充 TLC 真实事件。
+liveStrategy.post('/ai-current',wrap(async(_req,res)=>{
+  if(!aiConfigured())return res.status(503).json({error:{message:'请在 .env 配置 DEEPSEEK_API_KEY 后重启后端；规则案例不依赖 AI，仍可正常使用'}})
+  const [clock]=await query(`SELECT c.simulation_run_id,c.simulated_at,s.runtime_epoch FROM sim.v_project_clock c
+    JOIN sim.dispatch_runtime_state s USING(simulation_run_id) WHERE s.runtime_id=1`)
+  if(!clock)return res.status(409).json({error:{message:'模拟运行时尚未初始化'}})
+  const [totals,zones,recent,incidents,manual]=await Promise.all([
+    query(`SELECT coalesce(sum(waiting_requests),0)::int waiting_requests,coalesce(sum(available_drivers),0)::int available_drivers,
+      coalesce(sum(finishing_drivers),0)::int finishing_drivers,coalesce(sum(active_trips),0)::int active_trips
+      FROM sim.v_zone_dynamic_state`),
+    query(`SELECT d.zone_id,z.zone_name,z.borough,d.waiting_requests,d.available_drivers,d.finishing_drivers,d.active_trips
+      FROM sim.v_zone_dynamic_state d JOIN core.taxi_zone z ON z.zone_id=d.zone_id
+      WHERE d.waiting_requests>0 OR d.active_trips>0 OR d.available_drivers>0
+      ORDER BY d.waiting_requests DESC,d.active_trips DESC LIMIT 10`),
+    query(`SELECT count(*)::int finished,count(*) FILTER(WHERE status='completed')::int completed,
+      count(*) FILTER(WHERE status='cancelled')::int cancelled,count(*) FILTER(WHERE status='unassigned')::int unassigned,
+      round(avg(extract(epoch FROM matched_at-requested_at)) FILTER(WHERE matched_at IS NOT NULL),1) avg_wait_seconds
+      FROM sim.simulated_trip WHERE simulation_run_id=$1 AND actual_end_at>$2::timestamptz-interval '2 hours' AND actual_end_at<=$2`,
+      [clock.simulation_run_id,clock.simulated_at]),
+    query(`SELECT i.incident_type,i.title,i.severity,z.zone_name,i.demand_multiplier,i.supply_multiplier,i.travel_time_multiplier
+      FROM sim.dynamic_incident i JOIN core.taxi_zone z ON z.zone_id=i.zone_id
+      WHERE i.simulation_run_id=$1 AND i.starts_at<=$2 AND i.ends_at>$2 ORDER BY i.severity DESC LIMIT 8`,
+      [clock.simulation_run_id,clock.simulated_at]),
+    query(`SELECT
+      (SELECT count(*)::int FROM sim.interactive_request r WHERE r.simulation_run_id=$1 AND r.runtime_epoch=$2 AND r.status='waiting') manual_waiting,
+      (SELECT count(*)::int FROM sim.interactive_driver_state d WHERE d.simulation_run_id=$1 AND d.runtime_epoch=$2 AND d.online) manual_online_drivers`,
+      [clock.simulation_run_id,clock.runtime_epoch])
+  ])
+  const snapshot={
+    data_notice:'以下为教学仿真数据（SYNTHETIC）与预置情景（SCENARIO_INJECTED），不是 TLC 真实事件',
+    simulated_at:clock.simulated_at,simulation_run_id:clock.simulation_run_id,
+    city_totals:{...totals[0],manual_waiting_requests:manual[0].manual_waiting,manual_online_drivers:manual[0].manual_online_drivers},
+    last_2h:recent[0],
+    top_zones:zones,
+    active_scenario_incidents:incidents
+  }
+  try{
+    const analysis=await callDeepSeek({
+      systemPrompt:'你是网约车城市运营分析师。输入是某一模拟时刻的运营快照 JSON（教学仿真数据，含预置情景，不是真实平台事件）。请输出 JSON：{"summary":"120-250字整体态势解读，引用快照中的具体数字","key_findings":["3-5条关键发现，每条注明对应数据依据"],"actions":["2-4条可操作的调度/运营建议，注明适用区域与复核时间"],"caveats":["数据口径、合成数据局限、不可外推之处"]}。只依据输入数据，不得编造未出现的数字、真实平台事件或政策结论；预置情景必须说明是演练条件。',
+      userPayload:snapshot,maxTokens:1800,timeoutMs:90000
+    })
+    res.json({data:{analysis,snapshot,model:aiModel(),generated_at:new Date().toISOString(),simulated_at:clock.simulated_at},
+      meta:{dataClass:'SYNTHETIC_WITH_SCENARIO',notice:'AI 解读为待人工复核的辅助意见，不自动执行任何策略'}})
+  }catch(error){res.status(error.status||502).json({error:{message:`AI 实时分析失败：${error.message}`}})}
 }))

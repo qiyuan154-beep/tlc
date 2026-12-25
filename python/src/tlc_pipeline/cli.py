@@ -112,7 +112,7 @@ def load(seed: int=typer.Option(20251103)) -> None:
 
 
 @app.command()
-def simulate(target: int=typer.Option(200_000,min=1),seed: int=typer.Option(20251103),cancel_ratio: float=typer.Option(0.20,min=0,max=0.5)) -> None:
+def simulate(target: int=typer.Option(1_000_000,min=1),seed: int=typer.Option(20251103),cancel_ratio: float=typer.Option(0.20,min=0,max=0.5)) -> None:
     s=settings(); url=require_url(s.database_url)
     execute_sql_files(url,[s.root/'sql'/'15_run_scoped_trip_constraint.sql'])
     result=run_simulation(url,seed,target,cancel_ratio)
